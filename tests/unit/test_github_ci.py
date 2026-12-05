@@ -82,3 +82,18 @@ def test_issue_pr_templates_and_setup_guide() -> None:
     assert "Quality (ruff & mypy)" in setup_guide
     assert "Tests (pytest)" in setup_guide
     assert "Build AppImage (Linux x86_64)" in setup_guide
+
+
+def test_rclone_checksum_urls_are_versioned() -> None:
+    """Workflows and Dockerfile.test fetch versioned rclone SHA256SUMS instead of root 404 URL."""
+    files = (
+        GITHUB_DIR / "workflows" / "ci.yml",
+        GITHUB_DIR / "workflows" / "release.yml",
+        ROOT_DIR / "packaging" / "linux" / "Dockerfile.test",
+    )
+    for path in files:
+        content = path.read_text(encoding="utf-8")
+        assert "https://downloads.rclone.org/SHA256SUMS" not in content
+        assert "https://downloads.rclone.org/version.txt" in content
+        assert "https://downloads.rclone.org/${RCLONE_VER}/SHA256SUMS" in content
+        assert "sha256sum -c -" in content
