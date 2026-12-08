@@ -646,6 +646,19 @@ _CATALOG: dict[str, dict[str, str]] = {
             "Scheduled checks enabled (next check at {time})."
         ),
         "ui.dialog.automation.schedule_triggered": ("Scheduled time reached: starting sync..."),
+        "ui.dialog.automation.start_on_login": (
+            "Start Pontis in the system tray when logging in (global setting)"
+        ),
+        "ui.dialog.automation.start_on_login_tooltip": (
+            "Automatically launches Pontis minimized to the system tray when you log in, "
+            "as long as at least one profile has automation enabled."
+        ),
+        "ui.dialog.automation.start_on_login_hint": (
+            "Applies globally and is automatically disabled if all profiles are set to Manual."
+        ),
+        "ui.dialog.automation.start_on_login_unsupported": (
+            "Automatic startup on login is not supported in this environment."
+        ),
         "ui.automation.summary.manual": "Manual",
         "ui.automation.summary.auto_local": "Automatic (local)",
         "ui.automation.summary.auto_interval": "Automatic ({interval})",
@@ -695,11 +708,22 @@ _CATALOG: dict[str, dict[str, str]] = {
             "Keep in the system tray when closing the window "
             "(while at least one automated profile is active)"
         ),
+        "ui.dialog.preferences.start_on_login": (
+            "Start Pontis in the system tray on system login "
+            "(while at least one profile has automation enabled)"
+        ),
+        "ui.dialog.preferences.start_on_login_flatpak": (
+            "Autostart via XDG .desktop is unavailable inside a Flatpak sandbox."
+        ),
+        "ui.dialog.preferences.start_on_login_unsupported": (
+            "Automatic startup on login is currently supported on Linux desktops only."
+        ),
         "ui.dialog.preferences.tray_notifications": (
             "Show system tray notifications for automatic sync events"
         ),
         "ui.dialog.preferences.tray_behavior_hint": (
-            "When all profiles are set to Manual, closing the window exits Pontis normally."
+            "When all profiles are set to Manual, closing the window exits Pontis normally "
+            "and login autostart remains disabled."
         ),
         "ui.dialog.preferences.tray_available": "System tray detected in this environment.",
         "ui.dialog.preferences.tray_unavailable": (
@@ -1455,6 +1479,20 @@ _CATALOG: dict[str, dict[str, str]] = {
         "ui.dialog.automation.schedule_triggered": (
             "Horário agendado atingido: iniciando sincronização..."
         ),
+        "ui.dialog.automation.start_on_login": (
+            "Iniciar o Pontis na bandeja ao ligar o computador (configuração global)"
+        ),
+        "ui.dialog.automation.start_on_login_tooltip": (
+            "Inicia o Pontis automaticamente minimizado na bandeja ao entrar no sistema, "
+            "enquanto houver ao menos um perfil com automação ativa."
+        ),
+        "ui.dialog.automation.start_on_login_hint": (
+            "Vale para todo o aplicativo e é desativado automaticamente se todos os perfis "
+            "ficarem em Manual."
+        ),
+        "ui.dialog.automation.start_on_login_unsupported": (
+            "A inicialização automática com o sistema não é suportada neste ambiente."
+        ),
         "ui.automation.summary.manual": "Manual",
         "ui.automation.summary.auto_local": "Automática (local)",
         "ui.automation.summary.auto_interval": "Automática ({interval})",
@@ -1507,12 +1545,24 @@ _CATALOG: dict[str, dict[str, str]] = {
             "Manter na bandeja do sistema ao fechar a janela "
             "(enquanto houver ao menos um perfil com automação ativa)"
         ),
+        "ui.dialog.preferences.start_on_login": (
+            "Iniciar o Pontis na bandeja ao ligar o computador "
+            "(enquanto houver ao menos um perfil com automação ativa)"
+        ),
+        "ui.dialog.preferences.start_on_login_flatpak": (
+            "A inicialização automática via XDG .desktop não está disponível dentro do "
+            "sandbox Flatpak."
+        ),
+        "ui.dialog.preferences.start_on_login_unsupported": (
+            "A inicialização automática com o sistema atualmente é suportada apenas em "
+            "desktops Linux."
+        ),
         "ui.dialog.preferences.tray_notifications": (
             "Exibir notificações da bandeja para eventos de sincronização automática"
         ),
         "ui.dialog.preferences.tray_behavior_hint": (
             "Quando todos os perfis estiverem em Manual, fechar a janela encerra o "
-            "aplicativo normalmente."
+            "aplicativo normalmente e a inicialização automática no login permanece desativada."
         ),
         "ui.dialog.preferences.tray_available": "Bandeja do sistema detectada neste ambiente.",
         "ui.dialog.preferences.tray_unavailable": (

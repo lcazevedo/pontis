@@ -27,6 +27,7 @@ from PySide6.QtWidgets import (
 
 from pontis.domain.models import RunResult, RunStatus, Schedule, SyncDirection, SyncProfile
 from pontis.i18n import register_language_listener, tr, unregister_language_listener
+from pontis.infra.autostart import AutostartManager
 from pontis.infra.database import connect
 from pontis.infra.keyring_store import KEY_RCLONE_CONFIG_PASS, KeyringStore
 from pontis.infra.paths import config_dir, default_db_path
@@ -71,12 +72,25 @@ class MainWindow(QMainWindow):
         rclone_binary: Path | str | None = None,
         rclone_config: Path | None = None,
         settings_manager: SettingsManager | None = None,
+        autostart_manager: AutostartManager | None = None,
         check_updates_on_startup: bool = False,
         parent: QWidget | None = None,
     ) -> None:
         super().__init__(parent)
         self._settings_manager = settings_manager or get_settings_manager()
         self._settings: AppSettings = self._settings_manager.load()
+        if autostart_manager is not None:
+            self._autostart_manager: AutostartManager | None = autostart_manager
+        elif settings_manager is not None:
+            self._autostart_manager = AutostartManager(
+                autostart_dir=settings_manager.file_path.parent / "autostart"
+            )
+        elif db_path is not None:
+            self._autostart_manager = AutostartManager(autostart_dir=db_path.parent / "autostart")
+        elif service is not None:
+            self._autostart_manager = None
+        else:
+            self._autostart_manager = AutostartManager()
         self._startup_worker: UpdateCheckWorker | None = None
         self._update_worker: UpdateCheckWorker | None = None
 
@@ -125,6 +139,8 @@ class MainWindow(QMainWindow):
         self._running_profile_ids: set[int] = set()
         self._summaries: list[ProfileSummary] = []
         self._force_quit = False
+        self._cleaned_up = False
+        self._started_minimized = False
         self._tray_minimized_notified = False
         self._tray_icon: QSystemTrayIcon | None = None
         self._tray_menu: QMenu | None = None
@@ -146,6 +162,7 @@ class MainWindow(QMainWindow):
         self._setup_tray_icon()
         self.load_profiles()
         self._restore_persistent_watchers()
+        self._reconcile_autostart()
         register_language_listener(self.retranslate_ui)
 
         if check_updates_on_startup:
@@ -860,6 +877,7 @@ class MainWindow(QMainWindow):
         if reply == QMessageBox.StandardButton.Yes:
             self._watch_controller.stop_profile(profile_id)
             self._service.delete_profile(profile_id)
+            self._reconcile_autostart()
             self.statusBar().showMessage(
                 tr("ui.statusbar.profile_deleted", name=profile.name), 4000
             )
@@ -878,7 +896,11 @@ class MainWindow(QMainWindow):
 
     def _on_preferences(self) -> None:
         """Open Preferences dialog."""
-        dlg = PreferencesDialog(parent=self, settings_manager=self._settings_manager)
+        dlg = PreferencesDialog(
+            parent=self,
+            settings_manager=self._settings_manager,
+            autostart_manager=self._autostart_manager,
+        )
         dlg.settings_applied.connect(self._on_settings_applied)
         if dlg.exec():
             self._on_settings_applied(dlg.apply_settings())
@@ -897,6 +919,7 @@ class MainWindow(QMainWindow):
             self._theme_dark_action.setChecked(theme_mode == ThemeMode.DARK)
         except ValueError:
             pass
+        self._reconcile_autostart()
         self._update_tray_state()
 
     def _on_about(self) -> None:
@@ -1145,6 +1168,9 @@ class MainWindow(QMainWindow):
             run_service=self._run_service,
             watch_controller=self._watch_controller,
             on_save_automation=self._save_and_apply_automation,
+            start_on_login=self._settings.start_on_login,
+            autostart_supported=self._autostart_is_supported(),
+            on_start_on_login_changed=self._on_autostart_preference_changed,
             parent=self,
         )
         dialog.exec()
@@ -1169,6 +1195,7 @@ class MainWindow(QMainWindow):
         profile.schedule = schedule
         self._service.update_profile(profile)
         self._watch_controller.apply_automation(profile, dry_run=dry_run)
+        self._reconcile_autostart()
 
     def _refresh_active_watcher(self, profile: SyncProfile) -> None:
         """Reapply automation when an active profile's folders or options change."""
@@ -1184,6 +1211,7 @@ class MainWindow(QMainWindow):
             profile.schedule.is_automated() or profile.options.watch_enabled
         ):
             self._watch_controller.apply_automation(profile)
+        self._reconcile_autostart()
 
     def _restore_persistent_watchers(self) -> None:
         """Resume saved automation (Watchdog and/or schedule) for eligible profiles."""
@@ -1278,8 +1306,54 @@ class MainWindow(QMainWindow):
 
         app = QApplication.instance()
         if isinstance(app, QApplication):
-            keep_alive = self._should_minimize_to_tray() and not self.isVisible()
+            keep_alive = (
+                self._should_minimize_to_tray()
+                or (self._started_minimized and active_count > 0 and tray_available)
+            ) and not self.isVisible()
             app.setQuitOnLastWindowClosed(not keep_alive)
+
+    def _has_automated_profiles(self) -> bool:
+        """Return True if at least one initialized profile has automation configured."""
+        return any(
+            (p.schedule.is_automated() or p.options.watch_enabled)
+            and self._is_profile_ready_for_watch(p)
+            for p in self._service.list_profiles()
+        )
+
+    def _reconcile_autostart(self) -> None:
+        """Keep the XDG autostart entry aligned with settings and automated profiles."""
+        if self._autostart_manager is None:
+            return
+        self._autostart_manager.reconcile(
+            start_on_login=self._settings.start_on_login,
+            has_automated_profiles=self._has_automated_profiles(),
+        )
+
+    def _autostart_is_supported(self) -> bool:
+        """Return True if login autostart is supported in the current environment."""
+        if self._autostart_manager is not None:
+            return self._autostart_manager.is_supported()
+        return AutostartManager().is_supported()
+
+    def _on_autostart_preference_changed(self, enabled: bool) -> None:
+        """Persist global autostart toggle edited from the Automation dialog."""
+        self._settings.start_on_login = enabled
+        self._settings_manager.save(self._settings)
+        self._reconcile_autostart()
+
+    def can_start_minimized(self) -> bool:
+        """Return True when launching ``--minimized`` can remain hidden in the tray."""
+        return bool(
+            self._watch_controller.active_count() > 0
+            and self._tray_icon is not None
+            and QSystemTrayIcon.isSystemTrayAvailable()
+        )
+
+    def start_minimized_to_tray(self) -> None:
+        """Hide the main window into the system tray on startup."""
+        self._started_minimized = True
+        self.hide()
+        self._update_tray_state()
 
     def _should_minimize_to_tray(self) -> bool:
         """Return True when closing the window should hide to tray instead of quitting."""
@@ -1292,10 +1366,19 @@ class MainWindow(QMainWindow):
 
     def _restore_from_tray(self) -> None:
         """Show and focus the main window from the system tray."""
-        self.showNormal()
+        self._started_minimized = False
+        self.setWindowState(self.windowState() & ~Qt.WindowState.WindowMinimized)
+        if self.isMinimized():
+            self.showNormal()
+        else:
+            self.show()
         self.raise_()
         self.activateWindow()
         self._update_tray_state()
+
+    def activate_from_external_launch(self) -> None:
+        """Bring the existing window to the foreground when launched again."""
+        self._restore_from_tray()
 
     def _on_tray_activated(self, reason: QSystemTrayIcon.ActivationReason) -> None:
         if reason in (
@@ -1351,10 +1434,40 @@ class MainWindow(QMainWindow):
                 5000,
             )
 
+    def _cleanup_resources(self) -> None:
+        """Stop background watchers, hide tray icon, and close DB/worker resources."""
+        if self._cleaned_up:
+            return
+        self._cleaned_up = True
+
+        self._watch_controller.stop_all()
+        if self._tray_icon is not None:
+            self._tray_icon.hide()
+        app = QApplication.instance()
+        if isinstance(app, QApplication):
+            app.setQuitOnLastWindowClosed(True)
+
+        unregister_language_listener(self.retranslate_ui)
+        if self._startup_worker is not None and self._startup_worker.isRunning():
+            self._startup_worker.requestInterruption()
+            self._startup_worker.quit()
+            self._startup_worker.wait(500)
+        if self._update_worker is not None and self._update_worker.isRunning():
+            self._update_worker.requestInterruption()
+            self._update_worker.quit()
+            self._update_worker.wait(500)
+        if self._run_conn is not None:
+            self._run_conn.close()
+        self._service.close()
+
     def quit_application(self) -> None:
         """Force a full exit even when background watchers are active."""
         self._force_quit = True
+        self._cleanup_resources()
         self.close()
+        app = QApplication.instance()
+        if isinstance(app, QApplication):
+            app.quit()
 
     def closeEvent(self, event: QCloseEvent) -> None:
         """Minimize to tray when watching in background, otherwise clean up and exit."""
@@ -1379,23 +1492,5 @@ class MainWindow(QMainWindow):
                 )
             return
 
-        self._watch_controller.stop_all()
-        if self._tray_icon is not None:
-            self._tray_icon.hide()
-        app = QApplication.instance()
-        if isinstance(app, QApplication):
-            app.setQuitOnLastWindowClosed(True)
-
-        unregister_language_listener(self.retranslate_ui)
-        if self._startup_worker is not None and self._startup_worker.isRunning():
-            self._startup_worker.requestInterruption()
-            self._startup_worker.quit()
-            self._startup_worker.wait(500)
-        if self._update_worker is not None and self._update_worker.isRunning():
-            self._update_worker.requestInterruption()
-            self._update_worker.quit()
-            self._update_worker.wait(500)
-        if self._run_conn is not None:
-            self._run_conn.close()
-        self._service.close()
+        self._cleanup_resources()
         super().closeEvent(event)

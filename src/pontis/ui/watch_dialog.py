@@ -88,6 +88,9 @@ class WatchDialog(QDialog):
         watch_controller: BackgroundWatchController | None = None,
         on_save_automation: Callable[[SyncProfile, Schedule, float, bool], None] | None = None,
         on_persist_watch: Callable[[SyncProfile, bool, float], None] | None = None,
+        start_on_login: bool | None = None,
+        autostart_supported: bool = True,
+        on_start_on_login_changed: Callable[[bool], None] | None = None,
     ) -> None:
         super().__init__(parent)
         self.profile = profile
@@ -95,6 +98,11 @@ class WatchDialog(QDialog):
         self._controller = watch_controller
         self._on_save_automation = on_save_automation
         self._on_persist_watch = on_persist_watch
+        self._initial_start_on_login = start_on_login
+        self._autostart_supported = autostart_supported
+        self._on_start_on_login_changed = on_start_on_login_changed
+        self._chk_start_on_login: QCheckBox | None = None
+        self._lbl_start_on_login_hint: QLabel | None = None
 
         if watch_controller is not None:
             self.watch_service = watch_controller.watch_service
@@ -263,6 +271,26 @@ class WatchDialog(QDialog):
         mode_layout.addWidget(self._sched_subpanel)
         layout.addWidget(mode_group)
 
+        if self._initial_start_on_login is not None:
+            self._chk_start_on_login = QCheckBox(tr("ui.dialog.automation.start_on_login"), self)
+            self._chk_start_on_login.setChecked(bool(self._initial_start_on_login))
+            self._chk_start_on_login.setToolTip(tr("ui.dialog.automation.start_on_login_tooltip"))
+            self._chk_start_on_login.setAccessibleName(tr("ui.dialog.automation.start_on_login"))
+            layout.addWidget(self._chk_start_on_login)
+
+            hint_key = (
+                "ui.dialog.automation.start_on_login_hint"
+                if self._autostart_supported
+                else "ui.dialog.automation.start_on_login_unsupported"
+            )
+            self._lbl_start_on_login_hint = QLabel(tr(hint_key), self)
+            self._lbl_start_on_login_hint.setWordWrap(True)
+            hint_color = "#64748b" if self._autostart_supported else "#d97706"
+            self._lbl_start_on_login_hint.setStyleSheet(
+                f"color: {hint_color}; font-size: 9pt; margin-left: 22px;"
+            )
+            layout.addWidget(self._lbl_start_on_login_hint)
+
         # Status + next run bar
         status_row = QHBoxLayout()
         status_row.addWidget(QLabel(f"<b>{tr('ui.dialog.watch.status_label')}</b>", self))
@@ -416,6 +444,9 @@ class WatchDialog(QDialog):
             self._lbl_weekdays.setVisible(show_days)
             self._weekdays_widget.setVisible(show_days)
 
+        if self._chk_start_on_login is not None:
+            self._chk_start_on_login.setEnabled((is_auto or is_sched) and self._autostart_supported)
+
     def _on_toggle_advanced(self) -> None:
         visible = not self._advanced_panel.isVisible()
         self._advanced_panel.setVisible(visible)
@@ -537,6 +568,13 @@ class WatchDialog(QDialog):
                 return
             if self._on_persist_watch is not None:
                 self._on_persist_watch(self.profile, schedule.uses_watchdog(), debounce)
+
+        if (
+            self._chk_start_on_login is not None
+            and self._on_start_on_login_changed is not None
+            and self._chk_start_on_login.isEnabled()
+        ):
+            self._on_start_on_login_changed(self._chk_start_on_login.isChecked())
 
         self.accept()
 

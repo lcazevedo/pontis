@@ -29,6 +29,7 @@ class AppSettings:
     last_update_check: str = ""
     minimize_to_tray: bool = True
     tray_notifications: bool = True
+    start_on_login: bool = False
 
     def validate(self) -> None:
         """Sanitize and validate configuration values."""
@@ -71,6 +72,7 @@ class SettingsManager:
                 last_update_check=str(data.get("last_update_check", "")),
                 minimize_to_tray=bool(data.get("minimize_to_tray", True)),
                 tray_notifications=bool(data.get("tray_notifications", True)),
+                start_on_login=bool(data.get("start_on_login", False)),
             )
             settings.validate()
             return settings

@@ -26,6 +26,7 @@ from PySide6.QtWidgets import (
 )
 
 from pontis.i18n import set_language, tr
+from pontis.infra.autostart import AutostartManager
 from pontis.infra.rclone import format_version, locate_rclone
 from pontis.infra.settings import (
     AppSettings,
@@ -50,9 +51,11 @@ class PreferencesDialog(QDialog):
         self,
         parent: QWidget | None = None,
         settings_manager: SettingsManager | None = None,
+        autostart_manager: AutostartManager | None = None,
     ) -> None:
         super().__init__(parent)
         self._manager = settings_manager or get_settings_manager()
+        self._autostart_manager = autostart_manager or AutostartManager()
         self._settings: AppSettings = self._manager.load()
         self._update_worker: UpdateCheckWorker | None = None
 
@@ -213,6 +216,22 @@ class PreferencesDialog(QDialog):
         self._chk_minimize_to_tray.setAccessibleName(tr("ui.dialog.preferences.minimize_to_tray"))
         tray_layout.addWidget(self._chk_minimize_to_tray)
 
+        self._chk_start_on_login = QCheckBox(tr("ui.dialog.preferences.start_on_login"), tray_group)
+        self._chk_start_on_login.setAccessibleName(tr("ui.dialog.preferences.start_on_login"))
+        tray_layout.addWidget(self._chk_start_on_login)
+
+        if not self._autostart_manager.is_supported():
+            self._chk_start_on_login.setEnabled(False)
+            reason_key = (
+                "ui.dialog.preferences.start_on_login_flatpak"
+                if self._autostart_manager.unsupported_reason() == "flatpak"
+                else "ui.dialog.preferences.start_on_login_unsupported"
+            )
+            autostart_note = QLabel(tr(reason_key), tray_group)
+            autostart_note.setWordWrap(True)
+            autostart_note.setStyleSheet("color: #d97706; font-size: 9pt;")
+            tray_layout.addWidget(autostart_note)
+
         self._chk_tray_notifications = QCheckBox(
             tr("ui.dialog.preferences.tray_notifications"), tray_group
         )
@@ -310,6 +329,7 @@ class PreferencesDialog(QDialog):
 
         # Watchdog & Tray
         self._chk_minimize_to_tray.setChecked(self._settings.minimize_to_tray)
+        self._chk_start_on_login.setChecked(self._settings.start_on_login)
         self._chk_tray_notifications.setChecked(self._settings.tray_notifications)
 
         # Updates
@@ -394,6 +414,7 @@ class PreferencesDialog(QDialog):
         rclone_path = self._edit_rclone.text().strip()
         check_startup = self._chk_check_startup.isChecked()
         minimize_to_tray = self._chk_minimize_to_tray.isChecked()
+        start_on_login = self._chk_start_on_login.isChecked()
         tray_notifications = self._chk_tray_notifications.isChecked()
 
         self._settings.language = selected_lang
@@ -401,6 +422,7 @@ class PreferencesDialog(QDialog):
         self._settings.rclone_path = rclone_path
         self._settings.check_updates_on_startup = check_startup
         self._settings.minimize_to_tray = minimize_to_tray
+        self._settings.start_on_login = start_on_login
         self._settings.tray_notifications = tray_notifications
 
         self._manager.save(self._settings)
