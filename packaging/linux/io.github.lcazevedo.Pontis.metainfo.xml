@@ -32,6 +32,11 @@
   <url type="donation">https://github.com/sponsors/lcazevedo</url>
 
   <releases>
+    <release version="1.1.0" date="2026-12-08">
+      <description>
+        <p>Added optional conditional Linux login autostart (--minimized to system tray when automated profiles are active, with AppImage path reconciliation) and single-instance GUI enforcement to bring the running window to the foreground instead of creating duplicate system tray icons.</p>
+      </description>
+    </release>
     <release version="1.0.0" date="2026-12-04">
       <description>
         <p>Initial stable Linux release of Pontis with bidirectional and one-way rclone sync, mandatory first dry-run, mass-deletion protection, interactive conflict resolution, unified Automation (real-time + periodic cloud/scheduled), system tray background mode, and AppImage .zsync delta updates.</p>

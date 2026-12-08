@@ -7,6 +7,20 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+## [1.1.0] - 2026-12-08
+
+### Added
+- **Conditional Login Autostart (Linux XDG):**
+  - Optional XDG autostart management (`~/.config/autostart/io.github.lcazevedo.Pontis.desktop`) that starts Pontis automatically on system login only while at least one initialized profile has automation enabled, removing the entry when all profiles are set to Manual.
+  - AppImage-aware `$APPIMAGE` command resolution with automatic path reconciliation on startup across relocated or updated AppImage builds, plus safe Flatpak/non-Linux detection.
+  - Added `--minimized` / `--start-minimized` GUI launch flags to start directly in the system tray when automated profiles are active.
+  - Synchronized global *Start Pontis in the system tray on system login* toggle in both **Preferences → Automation & Tray** and the **Automation** dialog (`Ctrl+W`), persisted via `start_on_login` in `settings.json` with complete `en` and `pt_BR` translations.
+
+### Fixed
+- **Single-Instance GUI & System Tray:**
+  - Added `SingleInstanceGuard` (`QLockFile` + owner-restricted `QLocalServer` IPC) so launching Pontis again while it is running in the system tray activates the existing window instead of spawning duplicate processes, duplicate tray icons, and duplicate watchers.
+  - Improved tray quit handling (`app.quit()`) and empty `%U` desktop launcher argument handling.
+
 ## [1.0.0] - 2026-12-04
 
 ### Added
@@ -48,5 +62,6 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   - Linux `x86_64` AppImage packaging via PyInstaller (`onedir`, without bundling `rclone`) with embedded `gh-releases-zsync` metadata and `.AppImage.zsync` delta updates, desktop entry, SVG/PNG icons, AppStream metadata, `clean_subprocess_env` guard for external `rclone`, starter Flatpak manifest, and clean Docker verification without Python.
   - GitHub Actions CI (`ruff`, `mypy`, `pytest`, AppImage build + smoke test), tag-triggered automated GitHub Releases (`v*`), issue/PR templates, and Dependabot.
 
-[Unreleased]: https://github.com/lcazevedo/pontis/compare/v1.0.0...HEAD
+[Unreleased]: https://github.com/lcazevedo/pontis/compare/v1.1.0...HEAD
+[1.1.0]: https://github.com/lcazevedo/pontis/compare/v1.0.0...v1.1.0
 [1.0.0]: https://github.com/lcazevedo/pontis/releases/tag/v1.0.0

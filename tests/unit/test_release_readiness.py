@@ -1,5 +1,5 @@
 # SPDX-License-Identifier: GPL-3.0-or-later
-"""Release readiness checks for v1.0.0 metadata, SPDX headers, and documentation."""
+"""Release readiness checks for v1.1.0 metadata, SPDX headers, and documentation."""
 
 from __future__ import annotations
 
@@ -13,11 +13,11 @@ ROOT_DIR = Path(__file__).resolve().parents[2]
 
 
 def test_version_consistency_across_project() -> None:
-    """pyproject.toml and pontis.__version__ match the stable 1.0.0 release."""
+    """pyproject.toml and pontis.__version__ match the stable 1.1.0 release."""
     pyproject = tomllib.loads((ROOT_DIR / "pyproject.toml").read_text(encoding="utf-8"))
     project = pyproject["project"]
-    assert project["version"] == "1.0.0"
-    assert pontis.__version__ == "1.0.0"
+    assert project["version"] == "1.1.0"
+    assert pontis.__version__ == "1.1.0"
     assert "Development Status :: 5 - Production/Stable" in project["classifiers"]
 
 
@@ -36,7 +36,7 @@ def test_all_python_files_have_spdx_header() -> None:
 
 
 def test_release_documents_and_metainfo() -> None:
-    """Release docs, changelog, license files, and AppStream metadata are ready for 1.0.0."""
+    """Release docs, changelog, license files, and AppStream metadata are ready for 1.1.0."""
     for rel_path in (
         "LICENSE",
         "THIRD_PARTY_LICENSES.md",
@@ -48,10 +48,10 @@ def test_release_documents_and_metainfo() -> None:
         assert path.is_file() and path.stat().st_size > 0, f"Missing {rel_path}"
 
     changelog = (ROOT_DIR / "CHANGELOG.md").read_text(encoding="utf-8")
-    assert "## [1.0.0] - " in changelog
+    assert "## [1.1.0] - " in changelog
 
     metainfo = ROOT_DIR / "packaging" / "linux" / "io.github.lcazevedo.Pontis.metainfo.xml"
     root = ET.parse(metainfo).getroot()
     release_el = root.find("./releases/release")
     assert release_el is not None
-    assert release_el.attrib.get("version") == "1.0.0"
+    assert release_el.attrib.get("version") == "1.1.0"

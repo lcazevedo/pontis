@@ -4,7 +4,7 @@ build-backend = "setuptools.build_meta"
 
 [project]
 name = "pontis"
-version = "1.0.0"
+version = "1.1.0"
 description = "Bidirectional sync between local folders and the cloud, powered by rclone."
 readme = "README.md"
 requires-python = ">=3.12"
